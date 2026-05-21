@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PALABRÓN</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f0e17;--surface:#1a1929;--border:#2e2d45;--correct:#00d084;--present:#f5a623;--absent:#3a3950;--text:#fffffe;--muted:#6e6d8a;--key-bg:#2e2d45;--accent:#ff6b6b;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;min-height:100vh;display:flex;flex-direction:column;align-items:center;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse 80% 50% at 20% 10%,rgba(0,208,132,.06) 0%,transparent 60%),radial-gradient(ellipse 60% 40% at 80% 90%,rgba(255,107,107,.06) 0%,transparent 60%);}
+
+/* HEADER */
+header{width:100%;max-width:560px;padding:12px 16px 0;position:relative;z-index:2;}
+.logo{font-family:'Bebas Neue',cursive;font-size:clamp(32px,8vw,52px);letter-spacing:6px;background:linear-gradient(135deg,var(--correct) 0%,#00a8ff 50%,var(--accent) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1;text-align:center;}
+.header-row{display:flex;justify-content:space-between;align-items:center;margin-top:4px;gap:8px;}
+.fecha-hoy{font-size:8px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;flex:1;}
+.modo-badge{font-size:8px;letter-spacing:1px;text-transform:uppercase;padding:3px 8px;border-radius:20px;border:1px solid var(--border);color:var(--muted);white-space:nowrap;}
+.modo-badge.reloj{border-color:var(--accent);color:var(--accent);}
+.modo-badge.tildes{border-color:#00a8ff;color:#00a8ff;}
+.modo-badge.fecha{border-color:var(--present);color:var(--present);}
+.modo-badge.frase{border-color:#b48fff;color:#b48fff;}
+.btn-cambiar-modo{background:none;border:1px solid var(--border);border-radius:6px;color:var(--muted);font-family:'Space Mono',monospace;font-size:8px;padding:3px 8px;cursor:pointer;transition:all .2s;white-space:nowrap;}
+.btn-cambiar-modo:hover{border-color:var(--correct);color:var(--correct);}
+.frase-dia{font-size:8px;color:var(--muted);text-align:center;font-style:italic;letter-spacing:1px;padding:3px 0;line-height:1.5;}
+.divider{height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);margin:8px 0;}
+
+/* TIMER */
+#timer-bar{width:100%;max-width:560px;padding:0 16px;position:relative;z-index:1;display:none;}
+.timer-track{height:5px;background:var(--border);border-radius:3px;overflow:hidden;}
+.timer-fill{height:100%;background:var(--correct);border-radius:3px;transition:width 1s linear,background .5s;}
+.timer-text{text-align:center;font-family:'Bebas Neue',cursive;font-size:20px;letter-spacing:3px;color:var(--correct);margin-top:2px;transition:color .5s;}
+.timer-text.urgente{color:var(--accent);}
+#score-bar{width:100%;max-width:560px;padding:0 16px;display:none;text-align:center;}
+.score-num{font-family:'Bebas Neue',cursive;font-size:16px;letter-spacing:2px;color:var(--present);}
+
+/* MENSAJE */
+#message-box{min-height:26px;display:flex;align-items:center;justify-content:center;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);transition:all .3s;position:relative;z-index:1;}
+#message-box.show{color:var(--text);font-weight:700;}
+#message-box.correct{color:var(--correct);}
+#message-box.error{color:var(--accent);}
+#message-box.info{color:var(--present);}
+
+/* GRID CLÁSICO */
+#grid{display:grid;grid-template-rows:repeat(6,1fr);gap:5px;padding:4px 16px;position:relative;z-index:1;}
+.row{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;}
+.tile{width:clamp(42px,10.5vw,56px);height:clamp(42px,10.5vw,56px);border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',cursive;font-size:clamp(20px,5vw,28px);background:var(--surface);user-select:none;}
+.tile.filled{border-color:var(--muted);animation:pop .1s ease;}
+.tile.correct{background:var(--correct);border-color:var(--correct);color:#0f0e17;}
+.tile.present{background:var(--present);border-color:var(--present);color:#0f0e17;}
+.tile.absent{background:var(--absent);border-color:var(--absent);color:var(--muted);}
+.tile.revealed{animation:flip .5s ease forwards;}
+.tile.shake{animation:shake .4s ease;}
+.tile.bounce{animation:bounce .6s ease;}
+@keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+@keyframes bounce{0%,100%{transform:translateY(0)}40%{transform:translateY(-16px)}60%{transform:translateY(-8px)}}
+
+/* MODO FECHA */
+#fecha-game{display:none;padding:4px 16px;position:relative;z-index:1;width:100%;max-width:560px;}
+.fecha-intentos{display:flex;flex-direction:column;gap:5px;margin-bottom:8px;}
+.fecha-row{display:flex;gap:4px;align-items:center;justify-content:center;}
+.fecha-cell{width:clamp(30px,7.5vw,40px);height:clamp(36px,9vw,44px);border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',cursive;font-size:clamp(16px,4vw,22px);background:var(--surface);user-select:none;}
+.fecha-cell.sep{background:transparent;border:none;font-size:clamp(18px,5vw,26px);color:var(--muted);width:16px;}
+.fecha-cell.correct{background:var(--correct);border-color:var(--correct);color:#0f0e17;}
+.fecha-cell.present{background:var(--present);border-color:var(--present);color:#0f0e17;}
+.fecha-cell.absent{background:var(--absent);border-color:var(--absent);color:var(--muted);}
+.fecha-cell.filled{border-color:var(--muted);}
+.fecha-hint{text-align:center;font-size:9px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-top:4px;}
+#kb-fecha{width:100%;max-width:560px;padding:4px 10px 12px;position:relative;z-index:1;}
+
+/* MODO FRASE */
+#frase-game{display:none;padding:4px 16px;position:relative;z-index:1;width:100%;max-width:560px;}
+.frase-display{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:10px;min-height:80px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;}
+.frase-word-group{display:flex;gap:2px;}
+.frase-letter{width:clamp(16px,4vw,22px);height:clamp(20px,5vw,26px);border-bottom:2px solid var(--border);display:flex;align-items:flex-end;justify-content:center;font-family:'Bebas Neue',cursive;font-size:clamp(14px,3.5vw,18px);color:var(--correct);transition:all .3s;}
+.frase-letter.revealed-f{border-color:var(--correct);}
+.frase-progreso{text-align:center;font-size:9px;color:var(--muted);letter-spacing:2px;margin-bottom:6px;}
+.letras-usadas{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-bottom:6px;}
+.letra-chip{width:26px;height:26px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',cursive;font-size:14px;background:var(--absent);color:var(--muted);}
+.letra-chip.en-frase{background:var(--correct);color:#0f0e17;}
+.letra-chip.no-esta{background:#1e1d2e;color:#333;}
+
+/* TECLADO */
+#keyboard{width:100%;max-width:560px;padding:4px 8px 14px;position:relative;z-index:1;}
+.kb-row{display:flex;justify-content:center;gap:4px;margin-bottom:4px;}
+.key{height:46px;min-width:30px;padding:0 4px;border:none;border-radius:6px;background:var(--key-bg);color:var(--text);font-family:'Space Mono',monospace;font-size:10px;font-weight:700;cursor:pointer;transition:background .3s,color .3s,transform .1s;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-tap-highlight-color:transparent;}
+.key.wide{min-width:50px;font-size:8px;}
+.key:active{transform:scale(.94);}
+.key.correct{background:var(--correct);color:#0f0e17;}
+.key.present{background:var(--present);color:#0f0e17;}
+.key.absent{background:#1e1d2e;color:var(--muted);}
+
+/* MODALES */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(15,14,23,.9);backdrop-filter:blur(8px);z-index:100;align-items:center;justify-content:center;padding:16px;}
+.modal-overlay.show{display:flex;}
+.modal-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:24px 20px;text-align:center;max-width:380px;width:100%;animation:slideUp .4s cubic-bezier(.34,1.56,.64,1);max-height:92vh;overflow-y:auto;}
+@keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:translateY(0);opacity:1}}
+.modal-emoji{font-size:40px;margin-bottom:8px;}
+.modal-title{font-family:'Bebas Neue',cursive;font-size:28px;letter-spacing:4px;margin-bottom:6px;}
+.modal-word{font-size:10px;color:var(--muted);letter-spacing:2px;}
+.modal-word span{color:var(--correct);font-size:20px;font-family:'Bebas Neue',cursive;letter-spacing:5px;display:block;margin-top:3px;}
+.modal-def{font-size:10px;color:var(--muted);margin:10px 0 14px;line-height:1.7;border-top:1px solid var(--border);padding-top:10px;font-style:italic;}
+.stats-row{display:flex;justify-content:center;gap:18px;margin-bottom:14px;}
+.stat{text-align:center;}
+.stat-num{font-family:'Bebas Neue',cursive;font-size:30px;color:var(--correct);line-height:1;}
+.stat-label{font-size:8px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;}
+.modos-title{font-size:9px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-bottom:8px;}
+.modos-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:12px;}
+.modo-btn{padding:10px 6px;border:1px solid var(--border);border-radius:10px;background:none;color:var(--text);cursor:pointer;font-family:'Space Mono',monospace;font-size:8px;letter-spacing:.5px;transition:all .2s;display:flex;flex-direction:column;align-items:center;gap:3px;}
+.modo-btn:hover{border-color:var(--correct);color:var(--correct);}
+.modo-btn.activo{border-color:var(--correct);background:rgba(0,208,132,.1);color:var(--correct);}
+.modo-btn .modo-icon{font-size:18px;}
+.modo-btn .modo-name{font-weight:700;font-size:8px;letter-spacing:1px;}
+.modo-btn .modo-desc{font-size:7px;color:var(--muted);line-height:1.3;text-align:center;}
+.modo-btn.activo .modo-desc{color:rgba(0,208,132,.6);}
+.btn-play{background:var(--correct);color:#0f0e17;border:none;border-radius:8px;padding:12px 28px;font-family:'Bebas Neue',cursive;font-size:18px;letter-spacing:3px;cursor:pointer;transition:opacity .2s,transform .1s;width:100%;}
+.btn-play:hover{opacity:.85;}
+.btn-play:active{transform:scale(.96);}
+.start-title{font-family:'Bebas Neue',cursive;font-size:26px;letter-spacing:4px;margin-bottom:3px;}
+.start-sub{font-size:8px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:14px;}
+.reloj-score-big{font-family:'Bebas Neue',cursive;font-size:16px;letter-spacing:2px;color:var(--present);margin-bottom:10px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">PALABRÓN</div>
+  <div class="header-row">
+    <span class="fecha-hoy" id="fecha-hoy"></span>
+    <span class="modo-badge" id="modo-badge">CLÁSICO</span>
+    <button class="btn-cambiar-modo" id="btn-cambiar-modo">⚙ MODO</button>
+  </div>
+  <div class="frase-dia" id="frase-dia"></div>
+  <div class="divider"></div>
+</header>
+
+<div id="timer-bar">
+  <div class="timer-track"><div class="timer-fill" id="timer-fill"></div></div>
+  <div class="timer-text" id="timer-text">3:00</div>
+</div>
+<div id="score-bar"><span class="score-num">Palabras: <span id="reloj-score">0</span></span></div>
+
+<div id="message-box"></div>
+
+<!-- GRID clásico/libre/tildes -->
+<div id="grid"></div>
+
+<!-- MODO FECHA -->
+<div id="fecha-game">
+  <div class="fecha-intentos" id="fecha-intentos"></div>
+  <div class="fecha-hint" id="fecha-hint">DD - MM - AAAA · Escribe los dígitos</div>
+  <div id="kb-fecha"></div>
+</div>
+
+<!-- MODO FRASE -->
+<div id="frase-game">
+  <div class="frase-display" id="frase-display"></div>
+  <div class="frase-progreso" id="frase-progreso"></div>
+  <div class="letras-usadas" id="letras-usadas"></div>
+</div>
+
+<!-- Teclado principal -->
+<div id="keyboard"></div>
+
+<!-- ══ MODAL SELECTOR DE MODO ══ -->
+<div class="modal-overlay show" id="mode-select-modal">
+  <div class="modal-card">
+    <div class="modal-emoji">🧠</div>
+    <div class="start-title">PALABRÓN</div>
+    <div class="start-sub">Elige tu modo de juego</div>
+    <div class="modos-grid" id="modos-inicio-grid">
+      <button class="modo-btn activo" data-modo="clasico" onclick="pickMode('clasico',this,'inicio')">
+        <span class="modo-icon">📖</span><span class="modo-name">CLÁSICO</span>
+        <span class="modo-desc">Palabra del día. Una vez al día.</span>
+      </button>
+      <button class="modo-btn" data-modo="libre" onclick="pickMode('libre',this,'inicio')">
+        <span class="modo-icon">🔄</span><span class="modo-name">LIBRE</span>
+        <span class="modo-desc">Palabras sin límite.</span>
+      </button>
+      <button class="modo-btn" data-modo="reloj" onclick="pickMode('reloj',this,'inicio')">
+        <span class="modo-icon">⏱</span><span class="modo-name">RELOJ</span>
+        <span class="modo-desc">3 min. Acierta y sigue.</span>
+      </button>
+      <button class="modo-btn" data-modo="tildes" onclick="pickMode('tildes',this,'inicio')">
+        <span class="modo-icon">Á</span><span class="modo-name">TILDES</span>
+        <span class="modo-desc">Palabra con tilde. Sin tilde también vale para explorar.</span>
+      </button>
+      <button class="modo-btn" data-modo="fecha" onclick="pickMode('fecha',this,'inicio')">
+        <span class="modo-icon">📅</span><span class="modo-name">LA FECHA</span>
+        <span class="modo-desc">Adivina la fecha oculta (DD-MM-AAAA).</span>
+      </button>
+      <button class="modo-btn" data-modo="frase" onclick="pickMode('frase',this,'inicio')">
+        <span class="modo-icon">💬</span><span class="modo-name">LA FRASE</span>
+        <span class="modo-desc">Descifra la frase letra a letra.</span>
+      </button>
+    </div>
+    <button class="btn-play" id="btn-start-mode">¡JUGAR!</button>
+  </div>
+</div>
+
+<!-- ══ MODAL FIN ══ -->
+<div class="modal-overlay" id="end-modal">
+  <div class="modal-card">
+    <div class="modal-emoji" id="end-emoji">🎉</div>
+    <div class="modal-title" id="end-title">¡GANASTE!</div>
+    <div class="modal-word" id="end-word-wrap">La palabra era<span id="end-word"></span></div>
+    <div class="modal-def" id="end-def"></div>
+    <div class="reloj-score-big" id="reloj-result" style="display:none"></div>
+    <div class="stats-row">
+      <div class="stat"><div class="stat-num" id="s-jugadas">0</div><div class="stat-label">Jugadas</div></div>
+      <div class="stat"><div class="stat-num" id="s-ganadas">0</div><div class="stat-label">Ganadas</div></div>
+      <div class="stat"><div class="stat-num" id="s-racha">0</div><div class="stat-label">Racha</div></div>
+    </div>
+    <div class="modos-title">Jugar de nuevo en modo:</div>
+    <div class="modos-grid">
+      <button class="modo-btn" data-modo="clasico" onclick="pickMode('clasico',this,'fin')"><span class="modo-icon">📖</span><span class="modo-name">CLÁSICO</span></button>
+      <button class="modo-btn" data-modo="libre" onclick="pickMode('libre',this,'fin')"><span class="modo-icon">🔄</span><span class="modo-name">LIBRE</span></button>
+      <button class="modo-btn" data-modo="reloj" onclick="pickMode('reloj',this,'fin')"><span class="modo-icon">⏱</span><span class="modo-name">RELOJ</span></button>
+      <button class="modo-btn" data-modo="tildes" onclick="pickMode('tildes',this,'fin')"><span class="modo-icon">Á</span><span class="modo-name">TILDES</span></button>
+      <button class="modo-btn" data-modo="fecha" onclick="pickMode('fecha',this,'fin')"><span class="modo-icon">📅</span><span class="modo-name">LA FECHA</span></button>
+      <button class="modo-btn" data-modo="frase" onclick="pickMode('frase',this,'fin')"><span class="modo-icon">💬</span><span class="modo-name">LA FRASE</span></button>
+    </div>
+    <button class="btn-play" id="btn-play-again">¡JUGAR!</button>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════
+//  DATOS
+// ════════════════════════════════════════════
+const FRASES_DIA = [
+  "Las palabras son el vestido de los pensamientos.",
+  "El límite del lenguaje es el límite del mundo.",
+  "Una palabra a tiempo vale más que mil a destiempo.",
+  "Quien domina el lenguaje domina el mundo.",
+  "El silencio dice lo que las palabras no pueden.",
+  "Con palabras se construyen puentes y también muros.",
+  "Cada palabra es una semilla de pensamiento.",
+  "Hablar es fácil, pero decir algo es un arte.",
+];
+
+// Frases para el modo FRASE (solo letras A-Z sin tildes)
+const FRASES_JUEGO = [
+  {f:"EL TIEMPO ES ORO Y HAY QUE USARLO BIEN",h:"Frase sobre el valor del tiempo"},
+  {f:"MAS VALE TARDE QUE NUNCA EN ESTA VIDA",h:"Refrán popular español"},
+  {f:"LA UNION HACE LA FUERZA EN TODO MOMENTO",h:"Frase sobre el trabajo en equipo"},
+  {f:"NO HAY MAL QUE POR BIEN NO VENGA SIEMPRE",h:"Refrán popular optimista"},
+  {f:"CADA PERSONA ES UN MUNDO DIFERENTE Y UNICO",h:"Frase sobre la diversidad humana"},
+  {f:"EL SABER NO OCUPA LUGAR NI PESA NADA",h:"Refrán sobre el conocimiento"},
+  {f:"A PALABRAS NECIAS OIDOS SORDOS Y BUEN HUMOR",h:"Refrán sobre ignorar lo negativo"},
+  {f:"LA VIDA ES BELLA SI LA SABES DISFRUTAR",h:"Frase motivacional de vida"},
+];
+
+// Fechas ocultas para el modo FECHA (DD MM AAAA)
+const FECHAS_JUEGO = [
+  {d:"12",m:"10",a:"1492",h:"Llegada de Colón a América"},
+  {d:"14",m:"07",a:"1789",h:"Inicio de la Revolución Francesa"},
+  {d:"20",m:"07",a:"1969",h:"Llegada del hombre a la Luna"},
+  {d:"09",m:"11",a:"1989",h:"Caída del Muro de Berlín"},
+  {d:"01",m:"01",a:"2000",h:"Inicio del año 2000"},
+  {d:"11",m:"09",a:"2001",h:"Atentados en Nueva York"},
+  {d:"06",m:"06",a:"1944",h:"Desembarco de Normandía"},
+  {d:"04",m:"10",a:"1957",h:"Lanzamiento del Sputnik"},
+  {d:"28",m:"08",a:"1963",h:"Discurso 'I have a dream'"},
+  {d:"21",m:"05",a:"2026",h:"Fecha de hoy"},
+];
+
+const PALABRAS = [
+  {w:"BRUMA",d:"Niebla espesa que limita la visibilidad.",t:"BRUMA"},
+  {w:"CANTO",d:"Melodía producida con la voz.",t:"CANTO"},
+  {w:"LLAMA",d:"Masa gaseosa que arde con luz.",t:"LLAMA"},
+  {w:"PLAYA",d:"Extensión de arena junto al mar.",t:"PLAYA"},
+  {w:"SABIO",d:"Persona con gran conocimiento y juicio.",t:"SABIO"},
+  {w:"TIGRE",d:"Felino rayado de gran tamaño.",t:"TIGRE"},
+  {w:"VUELO",d:"Acción y efecto de volar.",t:"VUELO"},
+  {w:"QUESO",d:"Alimento sólido derivado de la leche.",t:"QUESO"},
+  {w:"FURIA",d:"Ira o enojo muy intenso.",t:"FURIA"},
+  {w:"GLOBO",d:"Esfera hueca llena de aire o gas.",t:"GLOBO"},
+  {w:"HIELO",d:"Agua en estado sólido por el frío.",t:"HIELO"},
+  {w:"JUEGO",d:"Actividad recreativa con reglas.",t:"JUEGO"},
+  {w:"KARMA",d:"Fuerza generada por las acciones de uno.",t:"KARMA"},
+  {w:"LIMON",d:"Fruta ácida de color amarillo.",t:"LIMÓN"},
+  {w:"MUNDO",d:"El planeta Tierra y todo lo que contiene.",t:"MUNDO"},
+  {w:"NOCHE",d:"Período de oscuridad entre dos días.",t:"NOCHE"},
+  {w:"OLIVA",d:"Fruto del olivo, fuente de aceite.",t:"OLIVA"},
+  {w:"PIANO",d:"Instrumento musical de teclas.",t:"PIANO"},
+  {w:"RATON",d:"Pequeño roedor de cola larga.",t:"RATÓN"},
+  {w:"TECHO",d:"Cubierta superior de un edificio.",t:"TECHO"},
+  {w:"VALOR",d:"Cualidad de ser valiente o precio de algo.",t:"VALOR"},
+  {w:"ZURDO",d:"Que usa preferentemente la mano izquierda.",t:"ZURDO"},
+  {w:"ALTAR",d:"Mesa sagrada usada en rituales.",t:"ALTAR"},
+  {w:"BOLSO",d:"Bolsa de mano para llevar objetos.",t:"BOLSO"},
+  {w:"CIRCO",d:"Espectáculo itinerante con acróbatas.",t:"CIRCO"},
+  {w:"DUELO",d:"Combate entre dos personas o tristeza profunda.",t:"DUELO"},
+  {w:"ENERO",d:"Primer mes del año.",t:"ENERO"},
+  {w:"FINCA",d:"Propiedad rural o terreno.",t:"FINCA"},
+  {w:"GRUTA",d:"Caverna natural o artificial.",t:"GRUTA"},
+  {w:"HONOR",d:"Cualidad moral de actuar con rectitud.",t:"HONOR"},
+  {w:"JARRO",d:"Vasija con asa para líquidos.",t:"JARRO"},
+  {w:"KOALA",d:"Marsupial australiano que come eucalipto.",t:"KOALA"},
+  {w:"LAPIZ",d:"Instrumento para escribir o dibujar.",t:"LÁPIZ"},
+  {w:"MANGO",d:"Fruta tropical dulce y jugosa.",t:"MANGO"},
+  {w:"NOVIO",d:"Persona que tiene relación amorosa.",t:"NOVIO"},
+  {w:"OPALO",d:"Piedra preciosa de colores iridiscentes.",t:"ÓPALO"},
+  {w:"PATIO",d:"Espacio descubierto dentro de un edificio.",t:"PATIO"},
+  {w:"REINO",d:"Territorio gobernado por un rey.",t:"REINO"},
+  {w:"SUDOR",d:"Líquido que segrega la piel al calentarse.",t:"SUDOR"},
+  {w:"TALON",d:"Parte posterior del pie.",t:"TALÓN"},
+  {w:"UNICO",d:"Que es solo, sin igual.",t:"ÚNICO"},
+  {w:"NIVEL",d:"Altura relativa de algo respecto a un punto de referencia.",t:"NIVEL"},
+  {w:"NOBLE",d:"Persona de linaje ilustre y carácter elevado.",t:"NOBLE"},
+  {w:"PERRO",d:"Animal doméstico fiel compañero del hombre.",t:"PERRO"},
+  {w:"LIBRO",d:"Conjunto de hojas impresas que forman un volumen.",t:"LIBRO"},
+  {w:"PADRE",d:"Progenitor masculino.",t:"PADRE"},
+  {w:"CARTA",d:"Comunicación escrita dirigida a alguien.",t:"CARTA"},
+  {w:"SABOR",d:"Sensación producida por los alimentos en el gusto.",t:"SABOR"},
+];
+
+const VALIDAS_EXTRA = new Set(["ACERO","AMIGO","ARBOL","BARCO","BELLO","BESAR","CIELO","CLARO","COLOR","CAMPO","CORTE","COSTA","DEBER","DICHO","DIGNO","DOBLE","FACIL","FALSO","FALTA","FECHA","FEROZ","FINAL","FUEGO","FONDO","FORMA","GENIO","GORDO","GRAMO","GUAPO","HABLA","HECHO","HONDO","HUEVO","IGUAL","JOVEN","JUNTO","LARGO","LECHE","LETRA","LIBRE","LUGAR","LUNES","MADRE","MAYOR","MEDIA","MEJOR","MENOS","METAL","MIEDO","MISMO","MITAD","MORAL","NADIE","NEGRO","NIETO","NORTE","NUEVO","OBRAS","OESTE","ORDEN","PARTE","PAUSA","PECHO","PODER","POEMA","PRIMO","PRISA","RADIO","RANGO","RAPAZ","RECTA","REGLA","REINA","RENTA","RESTO","RIGOR","RITMO","RIVAL","ROBLE","RONCO","RUBIO","SALSA","SALUD","SELVA","SIGLO","SOBRE","SOLAR","SORDO","SUAVE","SUELO","TABLA","TANTO","TARDE","TAREA","TENER","TEXTO","TINTO","TIRAR","TOMAR","TOTAL","TRATO","TROZO","TURNO","UNION","LLANO","LLENA","VISTA","VIAJE","VERDE","PLATO"]);
+
+// ════════════════════════════════════════════
+//  ESTADO
+// ════════════════════════════════════════════
+let modoActual = 'clasico';
+let modoInicioSel = 'clasico', modoFinSel = 'clasico';
+let secreto, definicion, secretoTilde;
+let intentos=[], intentoActual=[], juegoTerminado=false;
+let timerInterval=null, timerSeg=180, palabrasReloj=0;
+let stats = JSON.parse(localStorage.getItem('palabron-v3')||'{"jugadas":0,"ganadas":0,"racha":0}');
+
+// FECHA
+let fechaSecreta=null, fechaIntentos=[], fechaActual=[], fechaMaxIntentos=6;
+// FRASE
+let fraseSecreta='', fraseHint='', letrasReveladas=new Set(), letrasUsadas=new Set(), fraseTerminada=false;
+
+const TILDES_NORM={'Á':'A','É':'E','Í':'I','Ó':'O','Ú':'U'};
+function norm(s){return s.split('').map(c=>TILDES_NORM[c]||c).join('');}
+
+// ════════════════════════════════════════════
+//  FECHA Y FRASE DEL DÍA
+// ════════════════════════════════════════════
+function mostrarFechaFrase(){
+  const hoy=new Date();
+  const DIAS=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+  const MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  document.getElementById('fecha-hoy').textContent=`${DIAS[hoy.getDay()]} ${hoy.getDate()} de ${MESES[hoy.getMonth()]} ${hoy.getFullYear()}`;
+  const seed=hoy.getFullYear()*10000+(hoy.getMonth()+1)*100+hoy.getDate();
+  document.getElementById('frase-dia').textContent=FRASES_DIA[seed%FRASES_DIA.length];
+}
+
+// ════════════════════════════════════════════
+//  INIT GAME
+// ════════════════════════════════════════════
+function initGame(modo, excluir){
+  modoActual=modo;
+  juegoTerminado=false;
+  intentos=[]; intentoActual=[];
+  stopTimer();
+
+  // Mostrar/ocultar secciones
+  document.getElementById('grid').style.display='';
+  document.getElementById('fecha-game').style.display='none';
+  document.getElementById('frase-game').style.display='none';
+  document.getElementById('keyboard').style.display='';
+  document.getElementById('timer-bar').style.display='none';
+  document.getElementById('score-bar').style.display='none';
+
+  const badge=document.getElementById('modo-badge');
+  badge.className='modo-badge';
+  const nombres={clasico:'📖 CLÁSICO',libre:'🔄 LIBRE',reloj:'⏱ RELOJ',tildes:'Á TILDES',fecha:'📅 FECHA',frase:'💬 FRASE'};
+  badge.textContent=nombres[modo]||modo;
+  if(modo==='reloj') badge.classList.add('reloj');
+  if(modo==='tildes') badge.classList.add('tildes');
+  if(modo==='fecha') badge.classList.add('fecha');
+  if(modo==='frase') badge.classList.add('frase');
+
+  if(modo==='fecha'){
+    initFecha(); return;
+  }
+  if(modo==='frase'){
+    initFrase(); return;
+  }
+
+  // Modos de palabra
+  let entrada;
+  if(modo==='clasico'){
+    const hoy=new Date();
+    const seed=hoy.getFullYear()*10000+(hoy.getMonth()+1)*100+hoy.getDate();
+    entrada=PALABRAS[seed%PALABRAS.length];
+  } else {
+    do{ entrada=PALABRAS[Math.floor(Math.random()*PALABRAS.length)]; }
+    while(entrada.w===excluir && PALABRAS.length>1);
+  }
+  secreto=entrada.w; definicion=entrada.d; secretoTilde=entrada.t;
+
+  buildGrid(); buildKeyboard();
+  setMsg('¡Adivina la palabra!','');
+
+  if(modo==='reloj'){
+    if(!excluir){ palabrasReloj=0; timerSeg=180; }
+    document.getElementById('reloj-score').textContent=palabrasReloj;
+    document.getElementById('timer-bar').style.display='block';
+    document.getElementById('score-bar').style.display='block';
+    startTimer();
+  }
+}
+
+// ════════════════════════════════════════════
+//  MODO FECHA
+// ════════════════════════════════════════════
+function initFecha(){
+  const hoy=new Date();
+  const seed=hoy.getFullYear()*10000+(hoy.getMonth()+1)*100+hoy.getDate();
+  fechaSecreta=FECHAS_JUEGO[seed%FECHAS_JUEGO.length];
+  fechaIntentos=[]; fechaActual=[];
+  document.getElementById('grid').style.display='none';
+  document.getElementById('keyboard').style.display='none';
+  document.getElementById('fecha-game').style.display='block';
+  document.getElementById('fecha-hint').textContent='DD - MM - AAAA · Pista: '+fechaSecreta.h;
+  buildFechaGrid();
+  buildKbFecha();
+  setMsg('¡Adivina la fecha histórica!','');
+}
+
+function buildFechaGrid(){
+  const cont=document.getElementById('fecha-intentos');
+  cont.innerHTML='';
+  // formato: D D - M M - A A A A = 10 celdas (índices 0-9, separadores en pos 2,5)
+  for(let r=0;r<fechaMaxIntentos;r++){
+    const row=document.createElement('div');
+    row.className='fecha-row'; row.id=`frow-${r}`;
+    const estructura=[0,1,'sep',2,3,'sep',4,5,6,7];
+    estructura.forEach((s,ci)=>{
+      const cell=document.createElement('div');
+      if(s==='sep'){cell.className='fecha-cell sep';cell.textContent='-';}
+      else{cell.className='fecha-cell';cell.id=`fcell-${r}-${s}`;}
+      row.appendChild(cell);
+    });
+    cont.appendChild(row);
+  }
+}
+
+function buildKbFecha(){
+  const kb=document.getElementById('kb-fecha');
+  kb.innerHTML='';
+  const filas=[['7','8','9'],['4','5','6'],['1','2','3'],['0','⌫','ENTER']];
+  filas.forEach(fila=>{
+    const row=document.createElement('div');
+    row.className='kb-row';
+    fila.forEach(k=>{
+      const btn=document.createElement('button');
+      btn.className='key'+(k.length>1?' wide':'');
+      btn.style.minWidth='60px'; btn.style.height='52px'; btn.style.fontSize='16px';
+      btn.textContent=k; btn.dataset.key=k;
+      btn.addEventListener('click',()=>handleFechaKey(k));
+      row.appendChild(btn);
+    });
+    kb.appendChild(row);
+  });
+}
+
+// La fecha secreta como string de 8 dígitos: DDMMAAAA
+function fechaSecretaStr(){
+  return fechaSecreta.d+fechaSecreta.m+fechaSecreta.a; // 8 chars
+}
+
+function handleFechaKey(k){
+  if(juegoTerminado) return;
+  if(k==='⌫'){
+    if(fechaActual.length>0){ fechaActual.pop(); updateFechaRow(); }
+  } else if(k==='ENTER'){
+    submitFecha();
+  } else if(/^\d$/.test(k) && fechaActual.length<8){
+    fechaActual.push(k);
+    updateFechaRow();
+  }
+}
+
+function updateFechaRow(){
+  const fila=fechaIntentos.length;
+  for(let i=0;i<8;i++){
+    const cell=document.getElementById(`fcell-${fila}-${i}`);
+    if(cell){ cell.textContent=fechaActual[i]||''; cell.className='fecha-cell'+(fechaActual[i]?' filled':''); }
+  }
+}
+
+function submitFecha(){
+  if(fechaActual.length<8){ shakeRowFecha(fechaIntentos.length); setMsg('Faltan dígitos','error'); return; }
+  const intento=fechaActual.join('');
+  const secreta=fechaSecretaStr();
+  const resultado=evaluarFecha(intento,secreta);
+  fechaIntentos.push({intento,resultado});
+  revealFecha(fechaIntentos.length-1, resultado, ()=>{
+    if(resultado.every(r=>r==='correct')){
+      juegoTerminado=true;
+      setTimeout(()=>{
+        setMsg('¡FECHA CORRECTA!','correct');
+        stats.jugadas++;stats.ganadas++;stats.racha++;saveStats();
+        setTimeout(()=>showEndModalFecha(true),1200);
+      },400);
+    } else if(fechaIntentos.length>=fechaMaxIntentos){
+      juegoTerminado=true;
+      const fs=fechaSecreta;
+      setTimeout(()=>{
+        setMsg(`${fs.d}/${fs.m}/${fs.a}`,'error');
+        stats.jugadas++;stats.racha=0;saveStats();
+        setTimeout(()=>showEndModalFecha(false),1400);
+      },400);
+    } else {
+      setMsg('¡Sigue intentando!','');
+    }
+  });
+  fechaActual=[];
+}
+
+function evaluarFecha(intento, secreta){
+  const res=Array(8).fill('absent');
+  const sec=secreta.split('');
+  const pal=intento.split('');
+  const usada=Array(8).fill(false);
+  for(let i=0;i<8;i++) if(pal[i]===sec[i]){res[i]='correct';usada[i]=true;}
+  for(let i=0;i<8;i++){
+    if(res[i]==='correct') continue;
+    for(let j=0;j<8;j++){
+      if(!usada[j]&&pal[i]===sec[j]){res[i]='present';usada[j]=true;break;}
+    }
+  }
+  return res;
+}
+
+function revealFecha(fila, resultado, cb){
+  for(let i=0;i<8;i++){
+    const cell=document.getElementById(`fcell-${fila}-${i}`);
+    if(!cell) continue;
+    setTimeout(()=>{
+      cell.classList.add('revealed',resultado[i]);
+      if(i===7&&cb) setTimeout(cb,300);
+    },i*100);
+  }
+}
+
+function shakeRowFecha(fila){
+  const row=document.getElementById(`frow-${fila}`);
+  if(!row) return;
+  row.querySelectorAll('.fecha-cell:not(.sep)').forEach(c=>{
+    c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake');
+  });
+}
+
+function showEndModalFecha(gano){
+  const fs=fechaSecreta;
+  document.getElementById('end-emoji').textContent=gano?'📅':'😔';
+  document.getElementById('end-title').textContent=gano?'¡FECHA ACERTADA!':'¡TIEMPO!';
+  document.getElementById('end-word').textContent=`${fs.d}/${fs.m}/${fs.a}`;
+  document.getElementById('end-def').textContent=fs.h;
+  document.getElementById('reloj-result').style.display='none';
+  document.getElementById('s-jugadas').textContent=stats.jugadas;
+  document.getElementById('s-ganadas').textContent=stats.ganadas;
+  document.getElementById('s-racha').textContent=stats.racha;
+  document.querySelectorAll('#end-modal .modo-btn').forEach(b=>b.classList.toggle('activo',b.dataset.modo===modoActual));
+  modoFinSel=modoActual;
+  document.getElementById('end-modal').classList.add('show');
+}
+
+// ════════════════════════════════════════════
+//  MODO FRASE
+// ════════════════════════════════════════════
+function initFrase(){
+  const hoy=new Date();
+  const seed=hoy.getFullYear()*10000+(hoy.getMonth()+1)*100+hoy.getDate();
+  const entrada=FRASES_JUEGO[seed%FRASES_JUEGO.length];
+  fraseSecreta=entrada.f; fraseHint=entrada.h;
+  letrasReveladas=new Set(); letrasUsadas=new Set(); fraseTerminada=false;
+  // Revelar espacios automáticamente
+  document.getElementById('grid').style.display='none';
+  document.getElementById('frase-game').style.display='block';
+  buildFraseDisplay();
+  buildKeyboard(); // teclado normal
+  setMsg('Pista: '+fraseHint,'info');
+  updateLetrasUsadas();
+}
+
+function buildFraseDisplay(){
+  const cont=document.getElementById('frase-display');
+  cont.innerHTML='';
+  const palabras=fraseSecreta.split(' ');
+  palabras.forEach((pal,pi)=>{
+    const grp=document.createElement('div');
+    grp.className='frase-word-group';
+    pal.split('').forEach((letra,li)=>{
+      const cel=document.createElement('div');
+      cel.className='frase-letter';
+      cel.id=`fl-${pi}-${li}`;
+      if(letrasReveladas.has(letra)) cel.textContent=letra;
+      grp.appendChild(cel);
+    });
+    cont.appendChild(grp);
+  });
+  updateFraseProgreso();
+}
+
+function updateFraseDisplay(){
+  const palabras=fraseSecreta.split(' ');
+  palabras.forEach((pal,pi)=>{
+    pal.split('').forEach((letra,li)=>{
+      const cel=document.getElementById(`fl-${pi}-${li}`);
+      if(cel){
+        if(letrasReveladas.has(letra)){
+          cel.textContent=letra;
+          cel.classList.add('revealed-f');
+        }
+      }
+    });
+  });
+  updateFraseProgreso();
+}
+
+function updateFraseProgreso(){
+  const todas=[...new Set(fraseSecreta.replace(/ /g,'').split(''))];
+  const reveladas=todas.filter(l=>letrasReveladas.has(l)).length;
+  const pct=Math.round(reveladas/todas.length*100);
+  document.getElementById('frase-progreso').textContent=`${reveladas}/${todas.length} letras únicas · ${pct}% descifrado`;
+}
+
+function updateLetrasUsadas(){
+  const cont=document.getElementById('letras-usadas');
+  cont.innerHTML='';
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(l=>{
+    if(!letrasUsadas.has(l)) return;
+    const chip=document.createElement('div');
+    chip.className='letra-chip';
+    const estaEnFrase=fraseSecreta.includes(l);
+    chip.classList.add(estaEnFrase?'en-frase':'no-esta');
+    chip.textContent=l;
+    cont.appendChild(chip);
+  });
+}
+
+function handleFraseKey(k){
+  if(fraseTerminada) return;
+  if(k==='⌫'||k==='ENTER') return;
+  const letra=norm(k);
+  if(!/^[A-Z]$/.test(letra)) return;
+  if(letrasUsadas.has(letra)){ setMsg('Ya usaste esa letra','error'); return; }
+  letrasUsadas.add(letra);
+  const estaEnFrase=fraseSecreta.includes(letra);
+  if(estaEnFrase){
+    letrasReveladas.add(letra);
+    updateFraseDisplay();
+    updateLetrasUsadas();
+    // Actualizar color en teclado
+    const btn=document.querySelector(`.key[data-key="${k}"]`)||document.querySelector(`.key[data-key="${letra}"]`);
+    if(btn){btn.classList.add('correct');}
+    // Comprobar si toda la frase está revelada
+    const todas=[...new Set(fraseSecreta.replace(/ /g,'').split(''))];
+    if(todas.every(l=>letrasReveladas.has(l))){
+      fraseTerminada=true;
+      setTimeout(()=>{
+        setMsg('¡FRASE DESCIFRADA!','correct');
+        stats.jugadas++;stats.ganadas++;stats.racha++;saveStats();
+        setTimeout(()=>showEndModalFrase(true),1200);
+      },500);
+    } else {
+      setMsg(`¡La letra ${letra} está en la frase!`,'correct');
+    }
+  } else {
+    const btn=document.querySelector(`.key[data-key="${k}"]`)||document.querySelector(`.key[data-key="${letra}"]`);
+    if(btn){btn.classList.add('absent');}
+    updateLetrasUsadas();
+    setMsg(`La letra ${letra} no está`,'error');
+    // Máximo 8 fallos
+    const fallos=[...letrasUsadas].filter(l=>!fraseSecreta.includes(l)).length;
+    if(fallos>=8){
+      fraseTerminada=true;
+      stats.jugadas++;stats.racha=0;saveStats();
+      setTimeout(()=>showEndModalFrase(false),800);
+    }
+  }
+}
+
+function showEndModalFrase(gano){
+  document.getElementById('end-emoji').textContent=gano?'🎉':'😔';
+  document.getElementById('end-title').textContent=gano?'¡DESCIFRADA!':'CASI...';
+  document.getElementById('end-word').textContent=fraseSecreta;
+  document.getElementById('end-def').textContent=fraseHint;
+  document.getElementById('reloj-result').style.display='none';
+  document.getElementById('s-jugadas').textContent=stats.jugadas;
+  document.getElementById('s-ganadas').textContent=stats.ganadas;
+  document.getElementById('s-racha').textContent=stats.racha;
+  document.querySelectorAll('#end-modal .modo-btn').forEach(b=>b.classList.toggle('activo',b.dataset.modo===modoActual));
+  modoFinSel=modoActual;
+  document.getElementById('end-modal').classList.add('show');
+}
+
+// ════════════════════════════════════════════
+//  GRID CLÁSICO
+// ════════════════════════════════════════════
+const FILAS_KB=[['Q','W','E','R','T','Y','U','I','O','P'],['A','S','D','F','G','H','J','K','L','Ñ'],['ENTER','Z','X','C','V','B','N','M','⌫']];
+
+function buildGrid(){
+  const g=document.getElementById('grid');g.innerHTML='';
+  for(let r=0;r<6;r++){
+    const row=document.createElement('div');row.className='row';row.id=`row-${r}`;
+    for(let c=0;c<5;c++){const t=document.createElement('div');t.className='tile';t.id=`tile-${r}-${c}`;row.appendChild(t);}
+    g.appendChild(row);
+  }
+}
+
+function buildKeyboard(){
+  const kb=document.getElementById('keyboard');kb.innerHTML='';
+  FILAS_KB.forEach(fila=>{
+    const row=document.createElement('div');row.className='kb-row';
+    fila.forEach(k=>{
+      const btn=document.createElement('button');
+      btn.className='key'+(k.length>1?' wide':'');
+      btn.textContent=k;btn.dataset.key=k;
+      btn.addEventListener('click',()=>{
+        if(modoActual==='frase') handleFraseKey(k);
+        else handleKey(k);
+      });
+      row.appendChild(btn);
+    });
+    kb.appendChild(row);
+  });
+}
+
+// ════════════════════════════════════════════
+//  LÓGICA PALABRA
+// ════════════════════════════════════════════
+function handleKey(k){
+  if(juegoTerminado) return;
+  const fila=intentos.length;
+  if(k==='⌫'||k==='BACKSPACE'){if(intentoActual.length>0){intentoActual.pop();updateCurrentRow(fila);}}
+  else if(k==='ENTER'){submitGuess(fila);}
+  else if(/^[A-ZÁÉÍÓÚÑ]$/.test(k)&&intentoActual.length<5){intentoActual.push(k);updateCurrentRow(fila);}
+}
+
+function updateCurrentRow(fila){
+  for(let c=0;c<5;c++){
+    const t=document.getElementById(`tile-${fila}-${c}`);
+    const l=intentoActual[c]||'';
+    t.textContent=l;t.className='tile'+(l?' filled':'');
+  }
+}
+
+function submitGuess(fila){
+  if(intentoActual.length<5){shakeRow(fila);setMsg('Faltan letras','error');return;}
+  const palConTilde=intentoActual.join('');
+  const palNorm=norm(palConTilde);
+
+  if(modoActual==='tildes'){
+    // La secreta tiene tilde. El jugador puede escribir sin tilde para explorar.
+    // Comparamos normalizado en ambos lados para evaluar posiciones.
+    const valida=PALABRAS.find(p=>p.w===palNorm)||VALIDAS_EXTRA.has(palNorm);
+    if(!valida){shakeRow(fila);setMsg('Palabra no válida','error');return;}
+  } else {
+    const valida=PALABRAS.find(p=>p.w===palNorm)||VALIDAS_EXTRA.has(palNorm);
+    if(!valida){shakeRow(fila);setMsg('Palabra no válida','error');return;}
+  }
+
+  // Evaluar siempre normalizado vs secreto normalizado
+  const secNorm=norm(secreto);
+  const resultado=evaluarPalabra(palNorm,secNorm);
+  intentos.push({palabra:palNorm,resultado});
+
+  revealRow(fila,resultado,()=>{
+    updateKeyboard(palNorm,resultado);
+    if(resultado.every(r=>r==='correct')){
+      juegoTerminado=true;
+      setTimeout(()=>{
+        bounceRow(fila);
+        setMsg('¡PERFECTO!','correct');
+        stats.jugadas++;stats.ganadas++;stats.racha++;saveStats();
+        if(modoActual==='reloj'){
+          palabrasReloj++;
+          document.getElementById('reloj-score').textContent=palabrasReloj;
+          setTimeout(()=>{ setMsg('¡Siguiente!','info'); setTimeout(()=>initGame('reloj',secreto),800); },900);
+        } else {
+          setTimeout(()=>showEndModal(true),1200);
+        }
+      },400);
+    } else if(intentos.length===6){
+      juegoTerminado=true;
+      setTimeout(()=>{
+        setMsg(secretoTilde,'error');
+        stats.jugadas++;stats.racha=0;saveStats();
+        if(modoActual==='reloj'){stopTimer();setTimeout(()=>showEndModal(false),1200);}
+        else setTimeout(()=>showEndModal(false),1400);
+      },400);
+    } else {
+      setMsg('¡Sigue intentando!','');
+    }
+  });
+  intentoActual=[];
+}
+
+function evaluarPalabra(pal,sec){
+  const res=Array(5).fill('absent');
+  const s=sec.split(''), p=pal.split(''), usada=Array(5).fill(false);
+  for(let i=0;i<5;i++) if(p[i]===s[i]){res[i]='correct';usada[i]=true;}
+  for(let i=0;i<5;i++){
+    if(res[i]==='correct') continue;
+    for(let j=0;j<5;j++){if(!usada[j]&&p[i]===s[j]){res[i]='present';usada[j]=true;break;}}
+  }
+  return res;
+}
+
+// ════════════════════════════════════════════
+//  ANIMACIONES
+// ════════════════════════════════════════════
+function revealRow(fila,resultado,cb){
+  for(let c=0;c<5;c++){
+    const t=document.getElementById(`tile-${fila}-${c}`);
+    setTimeout(()=>{ t.classList.add('revealed',resultado[c]); if(c===4&&cb) setTimeout(cb,300); },c*120);
+  }
+}
+function shakeRow(fila){
+  document.getElementById(`row-${fila}`).querySelectorAll('.tile').forEach(t=>{t.classList.remove('shake');void t.offsetWidth;t.classList.add('shake');});
+}
+function bounceRow(fila){
+  document.getElementById(`row-${fila}`).querySelectorAll('.tile').forEach((t,i)=>setTimeout(()=>t.classList.add('bounce'),i*80));
+}
+function updateKeyboard(pal,res){
+  const prio={correct:3,present:2,absent:1};
+  for(let i=0;i<5;i++){
+    const btn=document.querySelector(`.key[data-key="${pal[i]}"]`);
+    if(!btn) continue;
+    const act=btn.dataset.estado||'',nvo=res[i];
+    if((prio[nvo]||0)>(prio[act]||0)){btn.className=`key${btn.classList.contains('wide')?' wide':''} ${nvo}`;btn.dataset.estado=nvo;}
+  }
+}
+
+// ════════════════════════════════════════════
+//  TIMER
+// ════════════════════════════════════════════
+function startTimer(){
+  updateTimerUI();
+  timerInterval=setInterval(()=>{
+    timerSeg--;updateTimerUI();
+    if(timerSeg<=0){
+      stopTimer();juegoTerminado=true;
+      setMsg('¡TIEMPO!','error');
+      stats.jugadas++;stats.racha=0;saveStats();
+      setTimeout(()=>showEndModal(false),800);
+    }
+  },1000);
+}
+function stopTimer(){if(timerInterval){clearInterval(timerInterval);timerInterval=null;}}
+function updateTimerUI(){
+  const m=Math.floor(timerSeg/60),s=timerSeg%60;
+  document.getElementById('timer-text').textContent=`${m}:${s.toString().padStart(2,'0')}`;
+  const fill=document.getElementById('timer-fill');
+  const pct=(timerSeg/180)*100;
+  fill.style.width=pct+'%';
+  fill.style.background=timerSeg<=30?'var(--accent)':timerSeg<=60?'var(--present)':'var(--correct)';
+  document.getElementById('timer-text').className='timer-text'+(timerSeg<=30?' urgente':'');
+}
+
+// ════════════════════════════════════════════
+//  UI
+// ════════════════════════════════════════════
+function setMsg(txt,tipo){
+  const el=document.getElementById('message-box');
+  el.textContent=txt;el.className=tipo?`show ${tipo}`:'show';
+}
+
+function showEndModal(gano){
+  stopTimer();
+  document.getElementById('end-emoji').textContent=gano?'🎉':'😔';
+  document.getElementById('end-title').textContent=gano?'¡GANASTE!':modoActual==='reloj'?'¡SE ACABÓ EL TIEMPO!':'¡CASI...!';
+  document.getElementById('end-word').textContent=secretoTilde;
+  document.getElementById('end-def').textContent=definicion;
+  const rr=document.getElementById('reloj-result');
+  if(modoActual==='reloj'){rr.style.display='block';rr.textContent=`🏆 ${palabrasReloj} palabra${palabrasReloj!==1?'s':''} acertada${palabrasReloj!==1?'s':''}`;}
+  else rr.style.display='none';
+  document.getElementById('s-jugadas').textContent=stats.jugadas;
+  document.getElementById('s-ganadas').textContent=stats.ganadas;
+  document.getElementById('s-racha').textContent=stats.racha;
+  document.querySelectorAll('#end-modal .modo-btn').forEach(b=>b.classList.toggle('activo',b.dataset.modo===modoActual));
+  modoFinSel=modoActual;
+  document.getElementById('end-modal').classList.add('show');
+}
+function saveStats(){localStorage.setItem('palabron-v3',JSON.stringify(stats));}
+
+// ════════════════════════════════════════════
+//  SELECTOR DE MODO
+// ════════════════════════════════════════════
+function pickMode(modo,btn,ctx){
+  if(ctx==='inicio'){
+    modoInicioSel=modo;
+    document.querySelectorAll('#mode-select-modal .modo-btn').forEach(b=>b.classList.remove('activo'));
+  } else {
+    modoFinSel=modo;
+    document.querySelectorAll('#end-modal .modo-btn').forEach(b=>b.classList.remove('activo'));
+  }
+  btn.classList.add('activo');
+}
+
+// ════════════════════════════════════════════
+//  EVENTOS
+// ════════════════════════════════════════════
+document.getElementById('btn-start-mode').addEventListener('click',()=>{
+  document.getElementById('mode-select-modal').classList.remove('show');
+  palabrasReloj=0;timerSeg=180;
+  initGame(modoInicioSel);
+});
+
+document.getElementById('btn-play-again').addEventListener('click',()=>{
+  document.getElementById('end-modal').classList.remove('show');
+  palabrasReloj=0;timerSeg=180;
+  initGame(modoFinSel);
+});
+
+document.getElementById('btn-cambiar-modo').addEventListener('click',()=>{
+  stopTimer();
+  // Marcar modo actual como activo
+  document.querySelectorAll('#mode-select-modal .modo-btn').forEach(b=>b.classList.toggle('activo',b.dataset.modo===modoActual));
+  modoInicioSel=modoActual;
+  document.getElementById('mode-select-modal').classList.add('show');
+});
+
+document.addEventListener('keydown',e=>{
+  if(modoActual==='fecha'){
+    if(e.key==='Backspace') handleFechaKey('⌫');
+    else if(e.key==='Enter') handleFechaKey('ENTER');
+    else if(/^\d$/.test(e.key)) handleFechaKey(e.key);
+    return;
+  }
+  if(modoActual==='frase'){
+    const k=e.key.toUpperCase();
+    if(/^[A-ZÁÉÍÓÚÑ]$/.test(k)) handleFraseKey(k);
+    return;
+  }
+  const k=e.key.toUpperCase();
+  if(k==='ENTER'||k==='BACKSPACE'){handleKey(k);return;}
+  if(/^[A-ZÁÉÍÓÚÑ]$/.test(k)) handleKey(k);
+});
+
+// ════════════════════════════════════════════
+//  ARRANQUE
+// ════════════════════════════════════════════
+mostrarFechaFrase();
+</script>
+</body>
+</html>
